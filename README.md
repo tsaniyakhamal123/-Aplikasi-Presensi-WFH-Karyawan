@@ -1,4 +1,4 @@
-# Aplikasi Absensi WFH dan Monitoring Karyawan
+# Aplikasi Presensi WFH dan Monitoring Karyawan
 
 Aplikasi web untuk presensi karyawan yang bekerja dari rumah (WFH), lengkap dengan foto bukti, dan monitoring oleh HRD.
 Dibuat untuk Fullstack Developer Skill Test (Dexa Group). Aplikasi ini dijalankan secara lokal.
@@ -12,6 +12,7 @@ Ada dua role. Role dipilih saat login (tab **Employee** atau **HRD**) dan harus 
 | Login | Ya | Ya |
 | Presensi WFH (tanggal dan waktu tercatat otomatis oleh server) | Ya | Tidak |
 | Upload foto bukti presensi (JPG atau PNG, maksimal 2 MB) | Ya | Tidak |
+| Melihat riwayat presensi sendiri dan status presensi hari ini (sudah atau belum) | Ya | Tidak |
 | Melihat daftar presensi semua karyawan | Tidak | Ya |
 | Filter presensi per karyawan (bisa dicari dengan mengetik nama atau kode) dan per rentang tanggal | Tidak | Ya |
 | Ringkasan total presensi | Tidak | Ya |
@@ -21,7 +22,7 @@ Ada dua role. Role dipilih saat login (tab **Employee** atau **HRD**) dan harus 
 | Mengubah data karyawan (termasuk reset password, mengaktifkan dan menonaktifkan akun) | Tidak | Ya |
 
 Ringkasnya:
-- **Employee** hanya bisa login, melakukan presensi, dan mengunggah foto bukti.
+- **Employee** bisa login, melakukan presensi, mengunggah foto bukti, dan melihat riwayat presensinya sendiri. Jika hari itu belum presensi, muncul pengingat "Anda belum presensi WFH hari ini".
 - **HRD** mengelola data master karyawan dan memonitor presensi. HRD tidak bisa melakukan presensi.
 - Employee yang membuka halaman HRD diarahkan kembali ke portalnya, dan permintaan API-nya ditolak (403).
 - Akun yang dinonaktifkan tidak bisa login maupun presensi.
@@ -40,7 +41,7 @@ Ringkasnya:
 
 ## Arsitektur (microservices)
 
-![Use Case Diagram](docs/arsitektur.png)
+![Arsitektur Microservices](docs/arsitektur.png)
 
 - Tiap service punya database sendiri. Tidak ada foreign key atau JOIN antar database.
 - `attendance-service` meminta data karyawan ke `employee-service` lewat API (`GET /auth/me`, `GET /employees`, `GET /employees/:id`) dengan meneruskan token pengguna.
@@ -57,7 +58,7 @@ repo/
       attendance-service/   # presensi dan foto bukti (port 3002)
   frontend/                 # React.js (port 5173)
   database/                 # SQL pembuatan tabel (employee_db.sql dan attendance_db.sql)
-  docs/                     # use case diagram
+  docs/                     # use case diagram dan arsitektur
 ```
 
 ## Prasyarat
@@ -154,8 +155,10 @@ Akun karyawan dibuat oleh HRD lewat menu **Master Karyawan** (tombol **+ Tambah 
 
 1. Login sebagai HRD (tab **HRD**), buka **Master Karyawan**, lalu tambahkan satu karyawan.
 2. Keluar, lalu login sebagai karyawan itu (tab **Employee**).
-3. Pilih foto bukti, lalu tekan **Kirim Absensi & Foto Bukti**.
-4. Keluar, login lagi sebagai HRD, buka **Monitoring Absensi**. Presensi tadi tampil beserta foto buktinya.
+3. Pilih foto bukti, lalu tekan **Kirim Presensi & Foto Bukti (Clock-In)**. Banner berubah menjadi "Anda sudah presensi WFH hari ini" dan presensi muncul di riwayat.
+4. Keluar, login lagi sebagai HRD, buka **Monitoring Presensi**. Presensi tadi tampil beserta foto buktinya.
+5. Jika foto tidak valid, HRD menekan **Hapus** pada baris presensi tersebut.
+6. Karyawan membuka portalnya lagi: presensi itu hilang dari riwayat, banner kembali "Anda belum presensi WFH hari ini", dan karyawan bisa presensi ulang.
 
 ## Ringkasan API
 
@@ -170,6 +173,7 @@ Token dikirim lewat header `Authorization: Bearer <accessToken>`.
 | GET | `/employees/:id` | 3001 | HRD | Detail karyawan |
 | PATCH | `/employees/:id` | 3001 | HRD | Ubah data karyawan |
 | POST | `/attendances` | 3002 | EMPLOYEE | Presensi dengan upload foto (field `photo`) |
+| GET | `/attendances/me` | 3002 | EMPLOYEE | Riwayat presensi milik sendiri (30 terakhir) |
 | GET | `/attendances` | 3002 | HRD | Semua presensi (filter `employeeId`, `from`, `to`) |
 | GET | `/attendances/employee/:employeeId` | 3002 | HRD | Presensi satu karyawan |
 | GET | `/attendances/:id/photo` | 3002 | HRD | Foto bukti presensi |
@@ -183,3 +187,4 @@ Token dikirim lewat header `Authorization: Bearer <accessToken>`.
 - Karyawan dinonaktifkan (bukan dihapus) agar riwayat presensinya tetap terjaga.
 - Akses dibatasi berdasarkan role di server (guard pada setiap endpoint), bukan hanya disembunyikan di tampilan.
 - Satu karyawan hanya bisa presensi sekali per hari (tanggal WIB). Jika foto salah, HRD dapat menghapus presensi itu agar karyawan bisa presensi ulang.
+- Riwayat di portal karyawan diambil dari server (bukan disimpan di browser), jadi presensi yang dihapus HRD langsung ikut hilang dan status "sudah atau belum presensi hari ini" selalu akurat.
