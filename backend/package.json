@@ -1,0 +1,36 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start:employee": "nodemon --watch apps/employee-service/src apps/employee-service/index.js",
+    "start:attendance": "nodemon --watch apps/attendance-service/src apps/attendance-service/index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/jwt": "^12.0.5",
+    "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/typeorm": "^12.0.3",
+    "bcrypt": "^6.0.0",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typeorm": "^0.3.31"
+  },
+  "devDependencies": {
+    "@babel/core": "^8.1.5",
+    "@babel/plugin-proposal-decorators": "^8.1.5",
+    "@babel/plugin-transform-runtime": "^8.1.5",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/register": "^8.1.5",
+    "@babel/runtime": "^8.1.5",
+    "nodemon": "^3.1.14"
+  }
+}
