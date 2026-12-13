@@ -91,10 +91,10 @@ export default function Monitoring() {
           variant="ghost"
           onClick={() => setFilters({ employeeId: '', from: '', to: '' })}
         >
-          Reset
+          Reset Date
         </Button>
         <Button variant="ghost" onClick={load}>
-          Muat ulang
+          Refresh
         </Button>
       </div>
 

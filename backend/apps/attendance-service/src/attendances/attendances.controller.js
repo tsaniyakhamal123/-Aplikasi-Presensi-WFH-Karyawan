@@ -68,4 +68,11 @@ export class AttendancesController {
   remove(id) {
     return this.attendancesService.remove(id);
   }
+
+  @Get('me')
+  @Roles('EMPLOYEE')
+  @Bind(Req())
+  findMine(req) {
+    return this.attendancesService.findMine(req.user.sub);
+  }
 }

@@ -53,10 +53,12 @@ export const api = {
   // attendance-service (3002)
   checkIn: (file) => {
     const form = new FormData();
-    deleteAttendance: (id) => request(ATTENDANCE_API, `/attendances/${id}`, { method: 'DELETE' }),
     form.append('photo', file);
     return request(ATTENDANCE_API, '/attendances', { method: 'POST', form });
   },
+  myAttendances: () => request(ATTENDANCE_API, '/attendances/me'),
   listAttendances: (filters) => request(ATTENDANCE_API, `/attendances${qs(filters)}`),
+  deleteAttendance: (id) =>
+    request(ATTENDANCE_API, `/attendances/${id}`, { method: 'DELETE' }),
   photo: (id) => request(ATTENDANCE_API, `/attendances/${id}/photo`, { blob: true }),
 };

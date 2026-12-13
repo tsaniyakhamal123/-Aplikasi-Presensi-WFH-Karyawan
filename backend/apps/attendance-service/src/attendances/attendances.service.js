@@ -146,6 +146,15 @@ export class AttendancesService {
     });
   }
 
+    async findMine(employeeId) {
+    const rows = await this.attendances.find({
+      where: { employeeId },
+      order: { checkInAt: 'DESC' },
+      take: 30,
+    });
+    return rows.map((r) => ({ id: r.id, checkInAt: r.checkInAt }));
+  }
+
     // HRD menghapus presensi yang tidak valid, beserta file fotonya
   async remove(id) {
     const row = await this.attendances.findOneBy({ id });

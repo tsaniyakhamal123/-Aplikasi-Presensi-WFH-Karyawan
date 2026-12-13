@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api';
 import Button from '../components/Button.jsx';
@@ -7,6 +7,8 @@ import Badge from '../components/Badge.jsx';
 import { formatDateTime } from '../components/PhotoModal.jsx';
 
 const MAX_SIZE = 2 * 1024 * 1024;
+
+const dayWib = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 
 function useClock() {
   const [now, setNow] = useState(new Date());
@@ -27,17 +29,32 @@ export default function EmployeePortal() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [history, setHistory] = useState(null); // null = belum dimuat
 
-  const historyKey = `riwayat-${user.id}`;
-  const [history, setHistory] = useState(() => {
+  const loadHistory = useCallback(async () => {
     try {
-      return JSON.parse(localStorage.getItem(historyKey)) || [];
+      setHistory(await api.myAttendances());
     } catch {
-      return [];
+      /* diabaikan: 401 sudah ditangani di api.js */
     }
-  });
+  }, []);
+
+  // Muat saat dibuka, saat tab difokuskan lagi, dan tiap 30 detik,
+  // sehingga presensi yang dihapus HRD ikut hilang dari riwayat.
+  useEffect(() => {
+    loadHistory();
+    const t = setInterval(loadHistory, 30000);
+    window.addEventListener('focus', loadHistory);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('focus', loadHistory);
+    };
+  }, [loadHistory]);
 
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
+
+  const sudahHariIni =
+    history !== null && history.some((h) => dayWib(h.checkInAt) === dayWib(now));
 
   const pick = (f) => {
     setError('');
@@ -55,13 +72,11 @@ export default function EmployeePortal() {
     setError('');
     setLoading(true);
     try {
-      const res = await api.checkIn(file);
-      const next = [{ id: res.id, checkInAt: res.checkInAt }, ...history].slice(0, 5);
-      setHistory(next);
-      localStorage.setItem(historyKey, JSON.stringify(next));
-      setSuccess('Absensi berhasil tercatat. Terima kasih!');
+      await api.checkIn(file);
+      setSuccess('Presensi berhasil tercatat. Terima kasih!');
       setFile(null);
       setPreview(null);
+      await loadHistory();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -98,6 +113,14 @@ export default function EmployeePortal() {
           </Button>
         </div>
       </header>
+
+      {history !== null && (
+        <div className={`notice ${sudahHariIni ? 'notice-ok' : 'notice-warn'}`}>
+          {sudahHariIni
+            ? 'Anda sudah presensi WFH hari ini.'
+            : 'Anda belum presensi WFH hari ini.'}
+        </div>
+      )}
 
       <main className="grid-2">
         <section className="card">
@@ -141,20 +164,27 @@ export default function EmployeePortal() {
           )}
           <Alert>{error}</Alert>
           <Alert tone="success">{success}</Alert>
-          <Button className="block" onClick={submit} disabled={!file} loading={loading}>
-            ⚡ KIRIM ABSENSI & FOTO BUKTI (CLOCK-IN)
+          <Button
+            className="block"
+            onClick={submit}
+            disabled={!file || sudahHariIni}
+            loading={loading}
+          >
+            ⚡ KIRIM PRESENSI & FOTO BUKTI (CLOCK-IN)
           </Button>
         </section>
 
         <section className="card">
-          <h2>Riwayat Absensi Terakhir</h2>
-          <p className="muted small">Absensi yang kamu kirim dari perangkat ini.</p>
-          {history.length === 0 && <p className="muted">Belum ada absensi.</p>}
+          <h2>Riwayat Presensi Terakhir</h2>
+          <p className="muted small">Data presensi kamu yang tercatat di server.</p>
+          {history !== null && history.length === 0 && (
+            <p className="muted">Belum ada presensi.</p>
+          )}
           <ul className="history">
-            {history.map((h) => (
+            {(history || []).map((h) => (
               <li key={h.id}>
                 <span>{formatDateTime(h.checkInAt)}</span>
-                <Badge>Terkirim</Badge>
+                <Badge>Tercatat</Badge>
               </li>
             ))}
           </ul>
