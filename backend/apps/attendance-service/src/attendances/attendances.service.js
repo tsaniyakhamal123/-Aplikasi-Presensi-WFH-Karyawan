@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
@@ -52,6 +53,15 @@ export class AttendancesService {
 
     // Tanya employee-service lewat API: apakah akun ini masih aktif? (403 jika tidak)
     await this.employeeClient.getMe(token);
+    // Satu karyawan hanya boleh presensi sekali per hari (tanggal WIB)
+    const sudahPresensi = await this.attendances
+      .createQueryBuilder('a')
+      .where('a.employee_id = :employeeId', { employeeId })
+      .andWhere("(a.check_in_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date")
+      .getCount();
+    if (sudahPresensi > 0) {
+      throw new ConflictException('Kamu sudah presensi hari ini');
+    }
 
     await mkdir(UPLOAD_DIR, { recursive: true });
     const fileName = `${randomUUID()}.${ext}`;

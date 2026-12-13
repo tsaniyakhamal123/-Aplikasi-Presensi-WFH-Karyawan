@@ -40,13 +40,7 @@ Ringkasnya:
 
 ## Arsitektur (microservices)
 
-```
-Frontend (React, :5173)
-   |-- employee-service   (:3001) --> employee_db    (tabel employees)
-   |-- attendance-service (:3002) --> attendance_db  (tabel attendances)
-                                |
-                                +-- HTTP --> employee-service
-```
+![Use Case Diagram](docs/arsitektur.png)
 
 - Tiap service punya database sendiri. Tidak ada foreign key atau JOIN antar database.
 - `attendance-service` meminta data karyawan ke `employee-service` lewat API (`GET /auth/me`, `GET /employees`, `GET /employees/:id`) dengan meneruskan token pengguna.
@@ -62,7 +56,7 @@ repo/
       employee-service/     # login dan data master karyawan (port 3001)
       attendance-service/   # presensi dan foto bukti (port 3002)
   frontend/                 # React.js (port 5173)
-  database/                 # file SQL (isinya sama dengan yang ada di README ini)
+  database/                 # SQL pembuatan tabel (employee_db.sql dan attendance_db.sql)
   docs/                     # use case diagram
 ```
 
@@ -89,58 +83,13 @@ Klik kanan **Databases** > **Refresh** sampai kedua database muncul.
 
 ### 2. Buat tabel `employee_db`
 
-Klik kanan `employee_db` > **Query Tool**, tempel lalu jalankan (F5):
-
-```sql
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
-CREATE TABLE employees (
-  id            SERIAL PRIMARY KEY,
-  employee_code VARCHAR(20)  NOT NULL UNIQUE,
-  full_name     VARCHAR(100) NOT NULL,
-  email         VARCHAR(100) NOT NULL UNIQUE,
-  password_hash VARCHAR(255) NOT NULL,
-  position      VARCHAR(100),
-  phone         VARCHAR(20),
-  role          VARCHAR(10)  NOT NULL DEFAULT 'EMPLOYEE'
-                CHECK (role IN ('EMPLOYEE', 'HRD')),
-  is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
-  created_by    INTEGER      REFERENCES employees(id),
-  created_at    TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE FUNCTION set_updated_at() RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at = CURRENT_TIMESTAMP;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_employees_updated_at
-  BEFORE UPDATE ON employees
-  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-
--- Akun HRD pertama: hrd@example.com / hrd12345
-INSERT INTO employees (employee_code, full_name, email, password_hash, position, role)
-VALUES ('HRD001', 'Admin HRD', 'hrd@example.com',
-        crypt('hrd12345', gen_salt('bf', 10)), 'HRD', 'HRD');
-```
+Klik kanan `employee_db` > **Query Tool**, buka file [`database/employee_db.sql`](database/employee_db.sql) (ikon **Open File**, atau tempel isinya), lalu jalankan (F5).
+File ini membuat tabel `employees` dan akun HRD awal.
 
 ### 3. Buat tabel `attendance_db`
 
-Klik kanan `attendance_db` > **Query Tool**, tempel lalu jalankan (F5):
-
-```sql
-CREATE TABLE attendances (
-  id          SERIAL PRIMARY KEY,
-  employee_id INTEGER      NOT NULL,   -- id karyawan di employee_db, sengaja TANPA foreign key
-  check_in_at TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  photo_path  VARCHAR(255) NOT NULL
-);
-
-CREATE INDEX idx_employee_date ON attendances (employee_id, check_in_at);
-```
+Klik kanan `attendance_db` > **Query Tool**, buka file [`database/attendance_db.sql`](database/attendance_db.sql), lalu jalankan (F5).
+File ini membuat tabel `attendances`.
 
 Cek hasilnya: `SELECT * FROM employees;` di `employee_db` harus menampilkan 1 baris (HRD), dan `attendance_db` kosong.
 
@@ -233,3 +182,4 @@ Token dikirim lewat header `Authorization: Bearer <accessToken>`.
 - Tanggal dan waktu presensi diambil dari server, bukan dari perangkat karyawan.
 - Karyawan dinonaktifkan (bukan dihapus) agar riwayat presensinya tetap terjaga.
 - Akses dibatasi berdasarkan role di server (guard pada setiap endpoint), bukan hanya disembunyikan di tampilan.
+- Satu karyawan hanya bisa presensi sekali per hari (tanggal WIB). Jika foto salah, HRD dapat menghapus presensi itu agar karyawan bisa presensi ulang.
